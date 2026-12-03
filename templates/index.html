@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Railway Commodity Reservation System">
+    <title>Railway Commodity Reservation System</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/auth.js" defer></script>
+</head>
+<body>
+
+<header>
+    <h1>Railway Commodity Reservation System</h1>
+    <p>A Simple and Efficient Railway Commodity Reservation Platform</p>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/commodity">Commodities</a>
+        <a href="/availability">Availability</a>
+        <a href="/booking">Reservation</a>
+        <a href="/status">Booking Status</a>
+    </nav>
+</header>
+
+<main>
+
+    <section class="hero hero-modern">
+        <h2>Move your cargo by rail, without the paperwork.</h2>
+        <p>Check train capacity, see your fare instantly and reserve space in a few clicks.</p>
+
+        <div class="hero-actions">
+            <button type="button" data-open-auth="register" data-guest-only>Get Started</button>
+            <button type="button" class="secondary" data-open-auth="login" data-guest-only>Login</button>
+            <a href="/booking" class="btn" data-user-only hidden>Make a Reservation</a>
+            <a href="/status" class="btn btn-secondary" data-user-only hidden>My Reservations</a>
+        </div>
+    </section>
+
+    <section>
+        <h2>What you can do</h2>
+
+        <div class="card-grid">
+            <div class="card">
+                <h3>Commodities</h3>
+                <p>Browse the commodity categories we carry.</p>
+                <a href="/commodity" class="btn">View</a>
+            </div>
+
+            <div class="card">
+                <h3>Availability &amp; Fare</h3>
+                <p>Check free capacity and an instant fare estimate.</p>
+                <a href="/availability" class="btn">Check</a>
+            </div>
+
+            <div class="card">
+                <h3>Reserve Space</h3>
+                <p>Book capacity on your chosen train and date.</p>
+                <a href="/booking" class="btn">Reserve</a>
+            </div>
+
+            <div class="card">
+                <h3>Manage Bookings</h3>
+                <p>Pay, track or cancel your reservations.</p>
+                <a href="/status" class="btn">Open</a>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>How it works</h2>
+
+        <div class="steps">
+            <div class="step">
+                <h3>Create an account</h3>
+                <p>Register once with your email and phone.</p>
+            </div>
+            <div class="step">
+                <h3>Check availability</h3>
+                <p>Pick a train, route, date and weight.</p>
+            </div>
+            <div class="step">
+                <h3>Reserve</h3>
+                <p>Confirm the booking and get a Booking ID.</p>
+            </div>
+            <div class="step">
+                <h3>Pay &amp; track</h3>
+                <p>Pay online and follow your booking status.</p>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    <p>Railway Commodity Reservation System | Academic Mini Project</p>
+</footer>
+
+</body>
+</html>

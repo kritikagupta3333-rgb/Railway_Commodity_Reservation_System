@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commodities | Railway Commodity Reservation</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/script.js" defer></script>
+    <script src="/static/auth.js" defer></script>
+</head>
+<body>
+
+<header>
+    <h1>Railway Commodity Reservation System</h1>
+    <p>A Simple and Efficient Railway Commodity Reservation Platform</p>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/commodity">Commodities</a>
+        <a href="/availability">Availability</a>
+        <a href="/booking">Reservation</a>
+        <a href="/status">Booking Status</a>
+    </nav>
+</header>
+
+<main>
+    <section class="hero">
+        <h2>Available Commodities</h2>
+        <p>Explore the commodity categories available for reservation through this system.</p>
+    </section>
+
+    <section>
+        <h2>Commodity Catalogue</h2>
+        <div id="commodityList" class="card-grid">
+            <p>Loading commodities...</p>
+        </div>
+        <div id="commodityMessage" class="message" aria-live="polite"></div>
+    </section>
+
+    <section class="text-center">
+        <a href="/booking" class="btn">Make a Reservation</a>
+    </section>
+</main>
+
+<footer>
+    <p>Railway Commodity Reservation System | Academic Mini Project</p>
+</footer>
+
+</body>
+</html>

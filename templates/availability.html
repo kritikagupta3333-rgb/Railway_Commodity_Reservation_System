@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check Availability | Railway Commodity Reservation</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/script.js" defer></script>
+    <script src="/static/auth.js" defer></script>
+</head>
+<body>
+
+<header>
+    <h1>Railway Commodity Reservation System</h1>
+    <p>A Simple and Efficient Railway Commodity Reservation Platform</p>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/commodity">Commodities</a>
+        <a href="/availability">Availability</a>
+        <a href="/booking">Reservation</a>
+        <a href="/status">Booking Status</a>
+    </nav>
+</header>
+
+<main>
+    <section class="hero">
+        <h2>Check Train Availability</h2>
+        <p>
+            Select your train, route and travel date to check
+            available capacity and estimated reservation fare.
+        </p>
+    </section>
+
+    <section class="form-container">
+        <form id="availabilityForm">
+
+            <div class="form-group">
+                <label for="train">Select Train</label>
+                <select id="train" name="train_id" required>
+                    <option value="">Loading trains...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="sourceStation">Source Station</label>
+                <select id="sourceStation" name="source_station" required>
+                    <option value="">Select source station</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="destinationStation">Destination Station</label>
+                <select id="destinationStation"
+                        name="destination_station" required>
+                    <option value="">Select destination station</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="travelDate">Travel Date</label>
+                <input type="date" id="travelDate"
+                       name="travel_date" required>
+            </div>
+
+            <div class="form-group">
+                <label for="quantity">Required Quantity (kg)</label>
+                <input type="number" id="quantity"
+                       name="quantity_kg"
+                       min="1" step="0.01"
+                       placeholder="Enter quantity in kg"
+                       required>
+            </div>
+
+            <button type="submit" id="availabilityButton">
+                Check Availability
+            </button>
+
+        </form>
+
+        <div id="availabilityMessage"
+             class="message"
+             aria-live="polite"></div>
+
+        <p id="farePreview"></p>
+    </section>
+</main>
+
+<footer>
+    <p>Railway Commodity Reservation System | Academic Mini Project</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Status | Railway Commodity Reservation</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/auth.js" defer></script>
+    <script src="/static/status.js" defer></script>
+</head>
+<body>
+
+<header>
+    <h1>Railway Commodity Reservation System</h1>
+    <p>A Simple and Efficient Railway Commodity Reservation Platform</p>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/commodity">Commodities</a>
+        <a href="/availability">Availability</a>
+        <a href="/booking">Reservation</a>
+        <a href="/status">Booking Status</a>
+    </nav>
+</header>
+
+<main>
+    <section class="hero">
+        <h2>My Reservations</h2>
+        <p>Track, pay for or cancel your commodity bookings.</p>
+    </section>
+
+    <section class="form-container">
+        <h3>Look up a booking</h3>
+
+        <form id="lookupForm">
+            <div class="form-group">
+                <label for="bookingId">Booking ID</label>
+                <input type="number" id="bookingId" min="1"
+                       placeholder="Enter your booking ID" required>
+            </div>
+
+            <button type="submit">Check Status</button>
+        </form>
+
+        <div id="lookupMessage" class="message" aria-live="polite"></div>
+        <div id="lookupResult"></div>
+    </section>
+
+    <section>
+        <h2>All my reservations</h2>
+        <div id="mineMessage" class="message" aria-live="polite"></div>
+        <div id="mineTable"></div>
+    </section>
+</main>
+
+<footer>
+    <p>Railway Commodity Reservation System | Academic Mini Project</p>
+</footer>
+
+</body>
+</html>
