@@ -5,9 +5,13 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdarg.h>
-#include <winsock2.h>
-#include <windows.h>
+#include "platform.h"
+#ifdef _WIN32
 #include <bcrypt.h>
+#else
+#include <openssl/evp.h>
+#include <openssl/rand.h>
+#endif
 #include <mysql.h>
 
 #include "auth.h"
@@ -88,11 +92,24 @@ static int hex_decode(const char *input, unsigned char *output,
     return 1;
 }
 
+/* Fill a buffer with cryptographically secure random bytes. */
+static int secure_random(unsigned char *buffer, size_t length)
+{
+#ifdef _WIN32
+    return BCryptGenRandom(
+        NULL, buffer, (ULONG)length,
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+#else
+    return RAND_bytes(buffer, (int)length) == 1;
+#endif
+}
+
 static int derive_password_hash(const char *password,
                                 const unsigned char *salt,
                                 int iterations,
                                 unsigned char *output)
 {
+#ifdef _WIN32
     BCRYPT_ALG_HANDLE algorithm = NULL;
 
     NTSTATUS status = BCryptOpenAlgorithmProvider(
@@ -120,6 +137,13 @@ static int derive_password_hash(const char *password,
     BCryptCloseAlgorithmProvider(algorithm, 0);
 
     return status == 0;
+#else
+    return PKCS5_PBKDF2_HMAC(
+        password, (int)strlen(password),
+        salt, SALT_SIZE,
+        iterations, EVP_sha256(),
+        HASH_SIZE, output) == 1;
+#endif
 }
 
 int hash_password(const char *password, char *output,
@@ -131,9 +155,7 @@ int hash_password(const char *password, char *output,
     if (!password || !output || output_size < 128)
         return 0;
 
-    if (BCryptGenRandom(
-        NULL, salt, SALT_SIZE,
-        BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
+    if (!secure_random(salt, SALT_SIZE))
         return 0;
 
     if (!derive_password_hash(
@@ -428,9 +450,7 @@ static int create_session(MYSQL *db, int user_id,
     unsigned char random_bytes[32];
     char token_hex[65];
 
-    if (BCryptGenRandom(
-        NULL, random_bytes, sizeof(random_bytes),
-        BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
+    if (!secure_random(random_bytes, sizeof(random_bytes)))
         return 0;
 
     if (!hex_encode(random_bytes, sizeof(random_bytes),

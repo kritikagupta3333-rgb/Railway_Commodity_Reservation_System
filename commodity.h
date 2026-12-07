@@ -2,7 +2,7 @@
 #ifndef COMMODITY_H
 #define COMMODITY_H
 
-#include <winsock2.h>
+#include "platform.h"
 #include <mysql.h>
 
 void api_commodities(SOCKET client, MYSQL *db);

@@ -5,7 +5,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdarg.h>
-#include <winsock2.h>
+#include "platform.h"
 #include <mysql.h>
 
 #include "booking.h"
