@@ -12,7 +12,7 @@ It lets users register, log in, view commodities and trains, check availability 
 
 - Frontend: HTML5, CSS3, JavaScript (popup-based login UI)
 - Backend: C
-- Server communication: Windows Winsock
+- Server communication: Winsock on Windows, POSIX sockets on Linux
 - Database: MySQL 8.0
 - Database connectivity: MariaDB C Connector
 - Compiler: GCC (MSYS2 UCRT64)
@@ -68,6 +68,10 @@ Railway_Commodity_Reservation_System/
 ├── commodity.h
 ├── train.c
 ├── train.h
+├── platform.h
+├── Dockerfile
+├── docker-compose.yml
+├── railway.json
 ├── .gitignore
 └── README.md
 ```
@@ -97,6 +101,8 @@ ALTER TABLE payments ADD UNIQUE KEY uq_payment_booking (booking_id);
 Tables used: users, commodities, trains, train_routes, route_stations, capacity, fare_rates, reservations, payments, user_sessions.
 
 ## Requirements
+
+Run it locally on Windows (below), or with Docker on any OS (see **Deployment**).
 
 - Windows 10 or Windows 11
 - GCC compiler (MSYS2 UCRT64)
@@ -175,8 +181,42 @@ A confirmed booking can be cancelled before its travel date. The reserved capaci
 - Train, route and capacity records are sample project data.
 - Payment is simulated for demonstration; no real payment gateway is connected.
 - Forgot password verifies the registered email and phone number because the project has no email server. A production system would send an emailed reset link.
-- The backend is written for Windows (Winsock), so it runs locally on Windows.
+- The backend builds on Windows (Winsock + BCrypt) and on Linux (POSIX sockets + OpenSSL), so it can be deployed with Docker.
+- On startup the server runs `database/db.sql` automatically (safe to re-run), so tables and sample data are created without MySQL Workbench. Set `DB_AUTO_INIT=0` to turn this off.
 - The project is intended for academic demonstration and learning.
+
+## Deployment
+
+### Run with Docker (any OS)
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8080`. MySQL runs in a container and the schema is created automatically.
+
+### Deploy on Railway.app
+
+1. Install the CLI and log in: `npm i -g @railway/cli`, then `railway login`.
+2. In this folder: `railway init` (create a new project).
+3. Add MySQL: `railway add -d mysql`.
+4. Add the app service linked to MySQL: `railway add -s web -v 'MYSQL_URL=${{MySQL.MYSQL_URL}}'`.
+5. Deploy the code: `railway up -s web`.
+6. Make it public: `railway domain -s web`, then open the URL it prints.
+
+Railway builds the `Dockerfile`, sets `PORT`, and checks `/healthz`. No other variables are needed.
+
+### Environment variables
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `PORT` | HTTP port | `8080` |
+| `MYSQL_URL` | `mysql://user:pass@host:port/db` (Railway sets this on its MySQL service) | - |
+| `RAILWAY_DB_HOST`, `RAILWAY_DB_PORT`, `RAILWAY_DB_USER`, `RAILWAY_DB_PASSWORD` | Separate settings (take priority over `MYSQL_URL`) | `127.0.0.1`, `3306`, `root`, empty |
+| `RAILWAY_DB_SSL` | `1` to require TLS to MySQL (Aiven, TiDB Cloud) | off |
+| `DB_AUTO_INIT` | `0` to skip running `database/db.sql` at startup | on |
+
+The database name is always `railway_commodity_db`.
 
 ## Future Enhancements
 

@@ -1,19 +1,26 @@
 #define _CRT_SECURE_NO_WARNINGS
 
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include "platform.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <signal.h>
+#include <stdint.h>
+#ifdef _WIN32
+#include <process.h>
+#endif
 
 #include "database.h"
 #include "auth.h"
 #include "booking.h"
 
+#ifdef _MSC_VER
 #pragma comment(lib, "ws2_32.lib")
+#endif
 
-#define PORT 8080
+#define DEFAULT_PORT 8080
+#define RECV_TIMEOUT_SECONDS 15
 #define BUFFER_SIZE 32768
 
 void api_commodities(SOCKET client, MYSQL *db);
@@ -178,6 +185,18 @@ static void handle_request(SOCKET client, MYSQL *db, char *request)
 
     if (strcmp(method, "GET") == 0) {
 
+        /* Ignore ?query on page URLs (e.g. /booking?x=1). */
+        if (strncmp(path, "/api/", 5) != 0) {
+            char *question = strchr(path, '?');
+            if (question)
+                *question = '\0';
+        }
+
+        if (strcmp(path, "/healthz") == 0) {
+            send_response(client, 200, "text/plain", "ok");
+            return;
+        }
+
         if (strcmp(path, "/") == 0 ||
             strcmp(path, "/index.html") == 0) {
             serve_file(client, "templates/index.html");
@@ -316,26 +335,193 @@ static void handle_request(SOCKET client, MYSQL *db, char *request)
     send_json_error(client, 400, "Unsupported request method.");
 }
 
+/* One database connection shared by all requests, used one at a time. */
+static MYSQL *g_db = NULL;
+static platform_mutex g_db_lock;
+
+static void set_recv_timeout(SOCKET client)
+{
+#ifdef _WIN32
+    DWORD timeout = RECV_TIMEOUT_SECONDS * 1000;
+#else
+    struct timeval timeout;
+    timeout.tv_sec = RECV_TIMEOUT_SECONDS;
+    timeout.tv_usec = 0;
+#endif
+    setsockopt(client, SOL_SOCKET, SO_RCVTIMEO,
+               (const char *)&timeout, sizeof(timeout));
+}
+
+/* Proxies may lowercase header names; the handlers expect canonical case. */
+static void normalize_headers(char *request)
+{
+    static const char *names[] = {"Cookie:", "Content-Length:", "Content-Type:"};
+    char *header_end = strstr(request, "\r\n\r\n");
+    char *line = strstr(request, "\r\n");
+
+    while (line && header_end && line < header_end) {
+        line += 2;
+
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+            size_t length = strlen(names[i]);
+
+            if (_strnicmp(line, names[i], length) == 0)
+                memcpy(line, names[i], length);
+        }
+
+        line = strstr(line, "\r\n");
+    }
+}
+
+/* Read one request (headers + declared body), then answer it. */
+static void handle_client(SOCKET client)
+{
+    char *request = (char *)calloc(1, BUFFER_SIZE);
+
+    if (!request) {
+        closesocket(client);
+        return;
+    }
+
+    set_recv_timeout(client);
+
+    int received = 0;
+    int total_received = 0;
+
+    while (total_received < BUFFER_SIZE - 1) {
+        received = recv(
+            client,
+            request + total_received,
+            BUFFER_SIZE - 1 - total_received,
+            0
+        );
+
+        if (received <= 0)
+            break;
+
+        total_received += received;
+        request[total_received] = '\0';
+
+        char *header_end = strstr(request, "\r\n\r\n");
+
+        if (header_end != NULL) {
+            int header_length = (int)(header_end - request) + 4;
+            int content_length = 0;
+
+            normalize_headers(request);
+            char *length_header = strstr(request, "Content-Length:");
+
+            if (length_header != NULL && length_header < header_end)
+                content_length = atoi(length_header + 15);
+
+            if (total_received >= header_length + content_length)
+                break;
+        }
+    }
+
+    if (total_received > 0) {
+        request[total_received] = '\0';
+
+        platform_mutex_lock(&g_db_lock);
+
+        if (database_ensure(&g_db))
+            handle_request(client, g_db, request);
+        else
+            send_json_error(client, 500, "Database is unavailable. Please try again.");
+
+        platform_mutex_unlock(&g_db_lock);
+    }
+
+    shutdown(client, SD_SEND);
+    closesocket(client);
+    free(request);
+}
+
+#ifdef _WIN32
+static unsigned __stdcall client_thread(void *arg)
+{
+    handle_client((SOCKET)(uintptr_t)arg);
+    return 0;
+}
+#else
+static void *client_thread(void *arg)
+{
+    handle_client((SOCKET)(intptr_t)arg);
+    return NULL;
+}
+#endif
+
+static void start_client_thread(SOCKET client)
+{
+#ifdef _WIN32
+    uintptr_t handle = _beginthreadex(NULL, 0, client_thread,
+                                      (void *)(uintptr_t)client, 0, NULL);
+    if (handle == 0)
+        handle_client(client);
+    else
+        CloseHandle((HANDLE)handle);
+#else
+    pthread_t thread;
+    pthread_attr_t attr;
+
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+
+    if (pthread_create(&thread, &attr, client_thread,
+                       (void *)(intptr_t)client) != 0)
+        handle_client(client);
+
+    pthread_attr_destroy(&attr);
+#endif
+}
+
 int main(void)
 {
-    WSADATA wsa;
     SOCKET server_socket;
     struct sockaddr_in server_address;
+
+    setvbuf(stdout, NULL, _IONBF, 0);
+
+    int port = DEFAULT_PORT;
+    const char *port_env = getenv("PORT");
+    if (port_env && atoi(port_env) > 0)
+        port = atoi(port_env);
 
     printf("============================================\n");
     printf(" Railway Commodity Reservation System\n");
     printf("============================================\n");
 
+#ifdef _WIN32
+    WSADATA wsa;
+
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
         printf("Winsock initialization failed.\n");
         return 1;
     }
+#else
+    signal(SIGPIPE, SIG_IGN);
+#endif
 
-    MYSQL *db = database_connect();
+    if (mysql_library_init(0, NULL, NULL) != 0) {
+        printf("MySQL library initialization failed.\n");
+        return 1;
+    }
 
-    if (!db) {
+    platform_mutex_init(&g_db_lock);
+
+    /* Create tables + sample data unless DB_AUTO_INIT=0. */
+    const char *auto_init = getenv("DB_AUTO_INIT");
+    if (!auto_init || strcmp(auto_init, "0") != 0) {
+        if (database_init_schema())
+            printf("Database schema is ready.\n");
+        else
+            printf("Warning: automatic schema setup failed.\n");
+    }
+
+    g_db = database_connect();
+
+    if (!g_db) {
         printf("Database connection failed.\n");
-        WSACleanup();
         return 1;
     }
 
@@ -345,8 +531,7 @@ int main(void)
 
     if (server_socket == INVALID_SOCKET) {
         printf("Socket creation failed.\n");
-        database_close(db);
-        WSACleanup();
+        database_close(g_db);
         return 1;
     }
 
@@ -359,27 +544,25 @@ int main(void)
 
     server_address.sin_family = AF_INET;
     server_address.sin_addr.s_addr = INADDR_ANY;
-    server_address.sin_port = htons(PORT);
+    server_address.sin_port = htons((unsigned short)port);
 
     if (bind(server_socket, (struct sockaddr *)&server_address,
              sizeof(server_address)) == SOCKET_ERROR) {
-        printf("Port binding failed. Port %d may already be in use.\n", PORT);
+        printf("Port binding failed. Port %d may already be in use.\n", port);
         closesocket(server_socket);
-        database_close(db);
-        WSACleanup();
+        database_close(g_db);
         return 1;
     }
 
-    if (listen(server_socket, 10) == SOCKET_ERROR) {
+    if (listen(server_socket, 64) == SOCKET_ERROR) {
         printf("Server listening failed.\n");
         closesocket(server_socket);
-        database_close(db);
-        WSACleanup();
+        database_close(g_db);
         return 1;
     }
 
-    printf("Server started successfully.\n");
-    printf("Open http://localhost:%d in your browser.\n", PORT);
+    printf("Server started successfully on port %d.\n", port);
+    printf("Open http://localhost:%d in your browser.\n", port);
     printf("Press Ctrl+C to stop the server.\n\n");
 
     while (1) {
@@ -388,58 +571,8 @@ int main(void)
         if (client == INVALID_SOCKET)
             continue;
 
-        char request[BUFFER_SIZE];
-        memset(request, 0, sizeof(request));
-
-        int received = 0;
-        int total_received = 0;
-
-        /* Read until headers and declared body are received. */
-        while (total_received < BUFFER_SIZE - 1) {
-            received = recv(
-                client,
-                request + total_received,
-                BUFFER_SIZE - 1 - total_received,
-                0
-            );
-
-            if (received <= 0)
-                break;
-
-            total_received += received;
-            request[total_received] = '\0';
-
-            char *header_end = strstr(request, "\r\n\r\n");
-
-            if (header_end != NULL) {
-                int header_length =
-                    (int)(header_end - request) + 4;
-
-                int content_length = 0;
-                char *length_header = strstr(request, "Content-Length:");
-
-                if (length_header != NULL &&
-                    length_header < header_end) {
-                    content_length = atoi(length_header + 15);
-                }
-
-                if (total_received >= header_length + content_length)
-                    break;
-            }
-        }
-
-        if (total_received > 0) {
-            request[total_received] = '\0';
-            handle_request(client, db, request);
-        }
-
-        shutdown(client, SD_SEND);
-        closesocket(client);
+        start_client_thread(client);
     }
-
-    closesocket(server_socket);
-    database_close(db);
-    WSACleanup();
 
     return 0;
 }
