@@ -1,7 +1,7 @@
 #ifndef AUTH_H
 #define AUTH_H
 
-#include <winsock2.h>
+#include "platform.h"
 #include <stddef.h>
 #include <mysql.h>
 

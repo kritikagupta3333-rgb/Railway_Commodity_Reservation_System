@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
-#include <winsock2.h>
+#include "platform.h"
 #include <mysql.h>
 #include "database.h"
 

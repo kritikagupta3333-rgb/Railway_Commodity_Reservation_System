@@ -1,7 +1,7 @@
 #ifndef BOOKING_H
 #define BOOKING_H
 
-#include <winsock2.h>
+#include "platform.h"
 #include <mysql.h>
 
 void api_book(SOCKET client, MYSQL *db,
